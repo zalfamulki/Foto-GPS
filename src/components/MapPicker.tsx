@@ -15,9 +15,12 @@ type MapStatus = 'loading' | 'ready' | 'error'
 export default function MapPicker({ lat, lon, centerOn, disabled = false, onSelect }: Props) {
   const elementRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const tileLayerRef = useRef<L.TileLayer | null>(null)
   const markerRef = useRef<L.CircleMarker | null>(null)
   const selectRef = useRef(onSelect)
   const disabledRef = useRef(disabled)
+  const tileErrorsRef = useRef(0)
+  const timeoutRef = useRef<number | null>(null)
   const [status, setStatus] = useState<MapStatus>('loading')
 
   selectRef.current = onSelect
@@ -28,8 +31,8 @@ export default function MapPicker({ lat, lon, centerOn, disabled = false, onSele
     if (!element) return
 
     let map: L.Map | null = null
-    let tileErrors = 0
-    let timeout = 0
+    let resizeObserver: ResizeObserver | null = null
+    let resizeFrame = 0
     try {
       const start: L.LatLngExpression =
         lat != null && lon != null ? [lat, lon] : [-2.5, 118]
@@ -47,16 +50,24 @@ export default function MapPicker({ lat, lon, centerOn, disabled = false, onSele
         attribution:
           '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
       }).addTo(map)
+      tileLayerRef.current = tiles
       tiles.on('tileerror', () => {
-        tileErrors += 1
+        tileErrorsRef.current += 1
         setStatus('error')
       })
-      tiles.once('load', () => {
-        if (tileErrors === 0) setStatus('ready')
+      tiles.on('load', () => {
+        window.clearTimeout(timeoutRef.current ?? undefined)
+        setStatus(tileErrorsRef.current === 0 ? 'ready' : 'error')
+        tileErrorsRef.current = 0
       })
-      timeout = window.setTimeout(() => {
+      timeoutRef.current = window.setTimeout(() => {
         setStatus((current) => (current === 'loading' ? 'error' : current))
       }, 15000)
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => map?.invalidateSize({ pan: false }))
+        resizeObserver.observe(element)
+      }
+      resizeFrame = window.requestAnimationFrame(() => map?.invalidateSize({ pan: false }))
 
       map.on('click', (event) => {
         if (disabledRef.current) return
@@ -69,9 +80,12 @@ export default function MapPicker({ lat, lon, centerOn, disabled = false, onSele
     }
 
     return () => {
-      window.clearTimeout(timeout)
+      window.clearTimeout(timeoutRef.current ?? undefined)
+      resizeObserver?.disconnect()
+      window.cancelAnimationFrame(resizeFrame)
       map?.remove()
       mapRef.current = null
+      tileLayerRef.current = null
       markerRef.current = null
     }
   }, [])
@@ -113,6 +127,18 @@ export default function MapPicker({ lat, lon, centerOn, disabled = false, onSele
     }
   }, [centerOn])
 
+  const retryTiles = () => {
+    if (disabled) return
+    tileErrorsRef.current = 0
+    setStatus('loading')
+    window.clearTimeout(timeoutRef.current ?? undefined)
+    timeoutRef.current = window.setTimeout(() => {
+      setStatus((current) => (current === 'loading' ? 'error' : current))
+    }, 15000)
+    mapRef.current?.invalidateSize({ pan: false })
+    tileLayerRef.current?.redraw()
+  }
+
   return (
     <div>
       <div
@@ -126,9 +152,22 @@ export default function MapPicker({ lat, lon, centerOn, disabled = false, onSele
       <p className="mt-2 min-h-5 text-xs text-muted" role="status" aria-live="polite">
         {status === 'loading' && 'Memuat ubin peta OpenStreetMap…'}
         {status === 'ready' && 'Ketuk peta untuk memilih titik lokasi.'}
-        {status === 'error' &&
-          'Sebagian ubin peta gagal dimuat. Coba pilih titik atau masukkan koordinat secara manual.'}
+        {status === 'error' && (
+          <span>
+            Sebagian ubin peta gagal dimuat. Coba muat ulang atau masukkan koordinat secara manual.
+          </span>
+        )}
       </p>
+      {status === 'error' && (
+        <button
+          type="button"
+          onClick={retryTiles}
+          disabled={disabled}
+          className="mt-1 min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-ink transition hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Muat ulang peta
+        </button>
+      )}
     </div>
   )
 }
