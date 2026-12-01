@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react'
 import { db, type PhotoRecord } from '../db'
 import { readExifSummary } from '../lib/exif-read'
-import { reverseGeocode, searchLocation } from '../lib/geocode'
+import { reverseGeocode, searchLocation, type LocationSearchResult } from '../lib/geocode'
 import { requestPosition } from '../lib/geo'
 import { embedGpsExif } from '../lib/exif-write'
-import { getStaticMap, MAP_ATTRIBUTION } from '../lib/staticmap'
+import { getStaticMap } from '../lib/staticmap'
 import { useObjectUrl } from '../lib/useObjectUrl'
 import { buildWatermarkedPhoto, type CaptureMeta, type BuiltPhoto } from '../lib/watermark'
 import { loadWmOptions } from '../lib/wmsettings'
 import { IconEdit, IconPin, IconUpload } from './Icons'
-import MapPicker from './MapPicker'
+import MapPicker, { type MapCenter } from './MapPicker'
 
 interface SelectedPhoto {
   file: File
@@ -48,11 +48,13 @@ export default function PhotoEditor() {
   const [lonValue, setLonValue] = useState('')
   const [address, setAddress] = useState('')
   const [placeQuery, setPlaceQuery] = useState('')
-  const [centerOn, setCenterOn] = useState<{ lat: number; lon: number } | null>(null)
+  const [centerOn, setCenterOn] = useState<MapCenter | null>(null)
   const [includeMap, setIncludeMap] = useState(true)
   const [rendered, setRendered] = useState<RenderedPhoto | null>(null)
   const [busy, setBusy] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [results, setResults] = useState<LocationSearchResult[]>([])
+  const [selectedResult, setSelectedResult] = useState<string | null>(null)
   const [lookingUpAddress, setLookingUpAddress] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -100,6 +102,8 @@ export default function PhotoEditor() {
       setSaved(false)
       setAddressMessage(null)
       setSearchMessage(null)
+      setResults([])
+      setSelectedResult(null)
     } catch (e) {
       setError(errorText(e, 'Gambar tidak dapat dibuka. Pilih berkas gambar lain.'))
     } finally {
@@ -107,26 +111,39 @@ export default function PhotoEditor() {
     }
   }
 
+  const applySearchResult = (result: LocationSearchResult) => {
+    invalidatePreview()
+    setLatValue(result.lat.toFixed(6))
+    setLonValue(result.lon.toFixed(6))
+    setAddress(result.address || result.label)
+    setAddressMessage('Alamat hasil pencarian dipakai untuk foto. Ketuk peta bila titiknya perlu digeser.')
+    setCenterOn({
+      lat: result.lat,
+      lon: result.lon,
+      zoom: 17,
+      label: result.name,
+      nonce: Date.now(),
+    })
+    setSelectedResult(`${result.lat},${result.lon}`)
+    setSearchMessage(`Lokasi diterapkan: ${result.name}`)
+  }
+
   const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!placeQuery.trim() || searching) return
+    const query = placeQuery.trim()
+    if (!query || searching) return
 
     setSearching(true)
     setSearchMessage(null)
+    setResults([])
     try {
-      const result = await searchLocation(placeQuery.trim())
-      if (!result) {
+      const found = await searchLocation(query)
+      if (found.length === 0) {
         setSearchMessage('Lokasi tidak ditemukan. Coba nama tempat atau alamat lain.')
         return
       }
-      setLatValue(result.lat.toFixed(6))
-      setLonValue(result.lon.toFixed(6))
-      setAddress(result.label)
-      setError(null)
-      setAddressMessage('Alamat dari hasil pencarian akan ditambahkan ke foto.')
-      setCenterOn({ lat: result.lat, lon: result.lon })
-      setSearchMessage(`Lokasi ditemukan: ${result.label}`)
-      invalidatePreview()
+      setResults(found)
+      applySearchResult(found[0])
     } catch (e) {
       setSearchMessage(errorText(e, 'Pencarian gagal. Coba lagi saat tersambung ke internet.'))
     } finally {
@@ -141,6 +158,8 @@ export default function PhotoEditor() {
     setError(null)
     setSearchMessage(null)
     setAddressMessage(null)
+    setResults([])
+    setSelectedResult(null)
     invalidatePreview()
   }
 
@@ -150,7 +169,13 @@ export default function PhotoEditor() {
     try {
       const fix = await requestPosition()
       updateCoordinates(fix.lat, fix.lon)
-      setCenterOn({ lat: fix.lat, lon: fix.lon })
+      setCenterOn({
+        lat: fix.lat,
+        lon: fix.lon,
+        zoom: 17,
+        label: 'Lokasi perangkat',
+        nonce: Date.now(),
+      })
       setAddressMessage('Titik lokasi perangkat dipilih.')
     } catch (e) {
       setError(errorText(e, 'Lokasi perangkat tidak dapat diambil.'))
@@ -224,12 +249,14 @@ export default function PhotoEditor() {
         takenAt: new Date(takenAt).getTime(),
       }
       if (includeMap) {
-        meta.mapBlob = await getStaticMap(lat, lon)
-        if (!meta.mapBlob) {
+        const map = await getStaticMap(lat, lon)
+        if (!map) {
           throw new Error(
             'Peta foto gagal dimuat. Periksa koneksi atau nonaktifkan kartu peta untuk menyimpan koordinat saja.',
           )
         }
+        meta.mapBlob = map.blob
+        meta.mapAttribution = map.attribution
       }
 
       bitmap = await createImageBitmap(photo.file)
@@ -374,6 +401,41 @@ export default function PhotoEditor() {
                   {searchMessage}
                 </p>
               )}
+              {results.length > 0 && (
+                <ul className="space-y-1" aria-label="Hasil pencarian lokasi">
+                  {results.map((item, index) => {
+                    const key = `${item.lat},${item.lon}`
+                    const active = key === selectedResult
+                    return (
+                      <li key={`${key}-${index}`}>
+                        <button
+                          type="button"
+                          onClick={() => applySearchResult(item)}
+                          disabled={busy || searching || lookingUpAddress}
+                          aria-pressed={active}
+                          className={`w-full rounded-lg border px-3 py-2 text-left transition disabled:opacity-50 ${
+                            active
+                              ? 'border-brand-ink bg-brand-soft'
+                              : 'border-line hover:bg-raised'
+                          }`}
+                        >
+                          <span className="block text-sm font-semibold text-ink">{item.name}</span>
+                          {item.detail && (
+                            <span className="mt-0.5 block text-xs leading-snug text-muted">
+                              {item.detail}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {results.length > 0 && (
+                <p className="text-xs leading-relaxed text-muted">
+                  Titik pertama langsung diterapkan. Pilih hasil lain atau ketuk peta untuk menggeser pin ke lokasi yang tepat.
+                </p>
+              )}
             </form>
 
             <MapPicker
@@ -383,17 +445,6 @@ export default function PhotoEditor() {
               disabled={busy || searching || lookingUpAddress}
               onSelect={updateCoordinates}
             />
-            <p className="text-xs text-muted">
-              Peta:{' '}
-              <a
-                className="underline underline-offset-2"
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {MAP_ATTRIBUTION}
-              </a>
-            </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="photo-latitude" className="mb-1 block text-sm font-medium text-ink">
@@ -413,6 +464,8 @@ export default function PhotoEditor() {
                     setAddress('')
                     setSearchMessage(null)
                     setAddressMessage(null)
+                    setResults([])
+                    setSelectedResult(null)
                     invalidatePreview()
                   }}
                   placeholder="-6.175392"
@@ -437,6 +490,8 @@ export default function PhotoEditor() {
                     setAddress('')
                     setSearchMessage(null)
                     setAddressMessage(null)
+                    setResults([])
+                    setSelectedResult(null)
                     invalidatePreview()
                   }}
                   placeholder="106.827153"

@@ -12,6 +12,8 @@ PWA kamera untuk **mendokumentasikan lokasi**: jepret foto, dan aplikasi otomati
 - **Pengaturan isi watermark**: aktif/nonaktifkan kartu peta, akurasi, label aplikasi, dan ukuran teks (kecil/sedang/besar).
 - **EXIF GPS tertanam** di setiap JPEG (lat/lon DMS, waktu, akurasi, datum WGS-84), bisa diverifikasi ulang dari detail foto.
 - **Galeri** dengan thumbnail, detail lengkap (DMS, akurasi, alamat, peta, link Google Maps), simpan ke galeri perangkat, hapus.
+- **Tab Edit**: pilih foto dari galeri/berkas, lalu cari tempat atau alamat. Hasil pencarian tampil sebagai daftar kandidat dan kandidat pertama langsung diterapkan ke koordinat, alamat, serta peta; pilih kandidat lain atau ketuk peta untuk menggeser pin. Alamat kosong diisi otomatis dari titik terpilih saat pratinjau dibuat.
+- **Peta tahan blokir**: ubin OpenStreetMap, HOT, dan OpenTopoMap dicoba otomatis bila penyedia sebelumnya gagal, dan penyedia bisa diganti manual dari tab Edit; watermark mencetak atribusi penyedia yang benar-benar dipakai.
 - **Simpan ke galeri perangkat**: ekspor foto lewat lembar bagikan OS — pilih "Simpan ke Galeri" (Android) atau "Simpan Gambar" (iPhone) — sehingga foto masuk galeri foto, bukan folder Unduhan; di desktop tetap unduh biasa, dan iOS tanpa Web Share berkas dibuka di tab baru (tekan lama → Tambahkan ke Foto).
 - **Cadangan ZIP**: ekspor semua foto + `metadata.json`, dan impor untuk pulihkan.
 - **Pasang mudah**: tombol pasang langsung memunculkan dialog pemasangan bawaan browser (`beforeinstallprompt` / Web Install API) — sekali ketuk terpasang di layar utama; perangkat tanpa dukungan (mis. iPhone) mendapat panduan langkah-demi-langkah.
@@ -30,7 +32,7 @@ PWA kamera untuk **mendokumentasikan lokasi**: jepret foto, dan aplikasi otomati
 | piexifjs | Menulis EXIF GPS ke JPEG |
 | exifr | Membaca EXIF untuk verifikasi |
 | fflate | Ekspor/impor cadangan ZIP |
-| OpenStreetMap (Nominatim + ubin) | Alamat & peta, tanpa API key |
+| OpenStreetMap (Nominatim + ubin OSM/HOT/OpenTopoMap) | Alamat & peta, tanpa API key |
 
 ## Menjalankan
 
@@ -58,4 +60,4 @@ Wajib HTTPS agar izin kamera & GPS aktif (otomatis di Vercel).
 - Akurasi GPS meter-level butuh koneksi satelit langsung (di luar ruangan lebih akurat).
 - Senter dan zoom hanya muncul bila perangkat mendukung (umumnya di HP).
 - Ikon aplikasi masih placeholder: ganti `public/icon.svg` lalu jalankan `npm run generate-pwa-assets`.
-- Atribusi: alamat dan peta dari OpenStreetMap.
+- Atribusi: alamat dari OpenStreetMap (Nominatim); ubin peta © OpenStreetMap contributors, © OpenTopoMap, atau gaya HOT sesuai penyedia yang aktif.

@@ -11,6 +11,8 @@ export interface CaptureMeta {
   addressLines: string[]
   /** Citra peta statis berpin (kartu kiri-bawah), null bila offline. */
   mapBlob: Blob | null
+  /** Atribusi penyedia ubin peta yang dipakai, tercetak di bawah kartu peta. */
+  mapAttribution?: string | null
   takenAt: number
 }
 
@@ -273,7 +275,7 @@ export async function buildWatermarkedPhoto(
       ctx.textAlign = 'left'
       drawText(
         ctx,
-        MAP_ATTRIBUTION,
+        meta.mapAttribution ?? MAP_ATTRIBUTION,
         cx + Math.round(cardSize * 0.06),
         cy + cardSize - Math.round(cardSize * 0.05),
         `500 ${fsAttr}px Archivo, system-ui, sans-serif`,

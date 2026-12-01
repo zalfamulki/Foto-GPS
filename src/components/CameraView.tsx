@@ -157,7 +157,9 @@ export default function CameraView() {
       meta.address = addr?.full ?? null
       meta.addressLines = addr?.lines ?? []
       if (wm.map) {
-        meta.mapBlob = await getStaticMap(fixNow.lat, fixNow.lon).catch(() => null)
+        const map = await getStaticMap(fixNow.lat, fixNow.lon).catch(() => null)
+        meta.mapBlob = map?.blob ?? null
+        meta.mapAttribution = map?.attribution ?? null
       }
     }
     return meta
