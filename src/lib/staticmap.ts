@@ -6,7 +6,7 @@ const GRID = 3
 const TTL = 30 * 24 * 60 * 60 * 1000
 const SOURCE = 'https://tile.openstreetmap.org'
 
-export const MAP_ATTRIBUTION = '© OpenStreetMap'
+export const MAP_ATTRIBUTION = '© OpenStreetMap contributors'
 
 function lonToTileX(lon: number, zoom: number): number {
   return ((lon + 180) / 360) * 2 ** zoom
@@ -45,7 +45,7 @@ function drawPin(ctx: CanvasRenderingContext2D, px: number, py: number): void {
  * tidak mengunduh ulang ubin (hemat kuota, bisa dipakai ulang offline).
  */
 export async function getStaticMap(lat: number, lon: number, zoom = 17): Promise<Blob | null> {
-  const key = `map:${cacheKey(lat, lon)}`
+  const key = `map:v2:${cacheKey(lat, lon)}`
   const hit = await db.mapcache.get(key)
   if (hit && Date.now() - hit.cachedAt < TTL) return hit.blob
 
