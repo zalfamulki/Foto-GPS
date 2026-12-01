@@ -49,7 +49,7 @@ export default function PhotoEditor() {
   const [address, setAddress] = useState('')
   const [placeQuery, setPlaceQuery] = useState('')
   const [centerOn, setCenterOn] = useState<{ lat: number; lon: number } | null>(null)
-  const [includeMap, setIncludeMap] = useState(() => loadWmOptions().map)
+  const [includeMap, setIncludeMap] = useState(true)
   const [rendered, setRendered] = useState<RenderedPhoto | null>(null)
   const [busy, setBusy] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -121,9 +121,9 @@ export default function PhotoEditor() {
       }
       setLatValue(result.lat.toFixed(6))
       setLonValue(result.lon.toFixed(6))
-      setAddress('')
+      setAddress(result.label)
       setError(null)
-      setAddressMessage(null)
+      setAddressMessage('Alamat dari hasil pencarian akan ditambahkan ke foto.')
       setCenterOn({ lat: result.lat, lon: result.lon })
       setSearchMessage(`Lokasi ditemukan: ${result.label}`)
       invalidatePreview()
@@ -195,14 +195,31 @@ export default function PhotoEditor() {
     setMessage(null)
     let bitmap: ImageBitmap | null = null
     try {
+      let resolvedAddress = address.trim()
+      let addressLines = resolvedAddress
+        ? resolvedAddress.split(',').map((line) => line.trim()).filter(Boolean)
+        : []
+      if (!resolvedAddress) {
+        setAddressMessage('Mencari alamat untuk titik yang dipilih…')
+        const result = await reverseGeocode({ lat, lon, accuracy: 0, takenAt: Date.now() })
+        if (!result) {
+          const message = 'Alamat tidak ditemukan. Isi alamat secara manual sebelum membuat pratinjau.'
+          setAddressMessage(message)
+          setError(message)
+          return
+        }
+        resolvedAddress = result.full
+        addressLines = result.lines
+        setAddress(resolvedAddress)
+        setAddressMessage('Alamat lokasi akan tercetak pada foto.')
+      }
+
       const meta: CaptureMeta = {
         lat,
         lon,
         accuracy: null,
-        address: address.trim() || null,
-        addressLines: address.trim()
-          ? address.split(',').map((line) => line.trim()).filter(Boolean)
-          : [],
+        address: resolvedAddress,
+        addressLines,
         mapBlob: null,
         takenAt: new Date(takenAt).getTime(),
       }
@@ -367,7 +384,15 @@ export default function PhotoEditor() {
               onSelect={updateCoordinates}
             />
             <p className="text-xs text-muted">
-              Peta: <a className="underline underline-offset-2" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{MAP_ATTRIBUTION} contributors</a>
+              Peta:{' '}
+              <a
+                className="underline underline-offset-2"
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {MAP_ATTRIBUTION}
+              </a>
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -446,6 +471,9 @@ export default function PhotoEditor() {
                 placeholder="Opsional, isi sendiri atau ambil dari titik peta"
                 className="w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-muted disabled:opacity-60"
               />
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Alamat akan dicari dari titik peta saat pratinjau dibuat. Anda juga bisa mengisinya sendiri.
+              </p>
               <button
                 type="button"
                 onClick={() => void handleLookupAddress()}

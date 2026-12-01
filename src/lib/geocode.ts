@@ -69,7 +69,10 @@ export async function reverseGeocode(fix: GeoFix): Promise<AddressResult | null>
   }
   try {
     const url = `${ENDPOINT}?lat=${fix.lat}&lon=${fix.lon}&format=jsonv2&zoom=18&addressdetails=1&accept-language=id`
-    const res = await fetch(url, { headers: { Accept: 'application/json' } })
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = (await res.json()) as NominatimResponse
     const result = composeAddress(data)
@@ -97,7 +100,7 @@ export async function searchLocation(query: string): Promise<LocationSearchResul
   })
   const response = await fetch(
     `https://nominatim.openstreetmap.org/search?${params.toString()}`,
-    { headers: { Accept: 'application/json' } },
+    { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) },
   )
   if (!response.ok) throw new Error(`Pencarian lokasi gagal (HTTP ${response.status})`)
 
