@@ -1,19 +1,22 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import CameraView from './components/CameraView'
 import Gallery from './components/Gallery'
 import InstallBanner from './components/InstallBanner'
 import Settings from './components/Settings'
 import Splash from './components/Splash'
 import UpdateToast from './components/UpdateToast'
-import { IconCamera, IconGallery, IconSliders } from './components/Icons'
+import { IconCamera, IconEdit, IconGallery, IconSliders } from './components/Icons'
 import { ensurePersistentStorage } from './db'
 
-type Tab = 'kamera' | 'galeri' | 'pengaturan'
+const PhotoEditor = lazy(() => import('./components/PhotoEditor'))
+
+type Tab = 'kamera' | 'edit' | 'galeri' | 'pengaturan'
 type IconComponent = ComponentType<{ size?: number; className?: string }>
 
 const TABS: { id: Tab; label: string; Icon: IconComponent }[] = [
   { id: 'kamera', label: 'Kamera', Icon: IconCamera },
+  { id: 'edit', label: 'Edit', Icon: IconEdit },
   { id: 'galeri', label: 'Galeri', Icon: IconGallery },
   { id: 'pengaturan', label: 'Pengaturan', Icon: IconSliders },
 ]
@@ -42,6 +45,17 @@ export default function App() {
             transition={{ duration: 0.22, ease: 'easeOut' }}
           >
             {tab === 'kamera' && <CameraView />}
+            {tab === 'edit' && (
+              <Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center text-sm text-muted" role="status">
+                    Menyiapkan editor foto…
+                  </div>
+                }
+              >
+                <PhotoEditor />
+              </Suspense>
+            )}
             {tab === 'galeri' && <Gallery onGoCamera={() => setTab('kamera')} />}
             {tab === 'pengaturan' && <Settings />}
           </motion.div>

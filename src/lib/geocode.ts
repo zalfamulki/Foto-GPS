@@ -17,9 +17,21 @@ export interface AddressResult {
   lines: string[]
 }
 
+export interface LocationSearchResult {
+  lat: number
+  lon: number
+  label: string
+}
+
 interface NominatimResponse {
   display_name?: string
   address?: Record<string, string | undefined>
+}
+
+interface NominatimSearchResponse {
+  lat?: string
+  lon?: string
+  display_name?: string
 }
 
 function composeAddress(data: NominatimResponse): AddressResult | null {
@@ -73,4 +85,40 @@ export async function reverseGeocode(fix: GeoFix): Promise<AddressResult | null>
   } catch {
     return null
   }
+}
+
+/** Cari satu lokasi hanya setelah pengguna mengirim formulir pencarian. */
+export async function searchLocation(query: string): Promise<LocationSearchResult | null> {
+  const params = new URLSearchParams({
+    q: query,
+    format: 'jsonv2',
+    limit: '1',
+    'accept-language': 'id',
+  })
+  const response = await fetch(
+    `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!response.ok) throw new Error(`Pencarian lokasi gagal (HTTP ${response.status})`)
+
+  const payload: unknown = await response.json()
+  if (!Array.isArray(payload)) throw new Error('Respons pencarian lokasi tidak valid')
+  const result = payload.find(
+    (item): item is NominatimSearchResponse => typeof item === 'object' && item !== null,
+  )
+  if (!result) return null
+
+  const lat = Number(result.lat)
+  const lon = Number(result.lon)
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < -90 ||
+    lat > 90 ||
+    lon < -180 ||
+    lon > 180
+  ) {
+    throw new Error('Hasil pencarian tidak memiliki koordinat yang valid')
+  }
+  return { lat, lon, label: result.display_name ?? query }
 }

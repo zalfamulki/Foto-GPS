@@ -83,6 +83,16 @@ export function IconUpload({ size = 24, className }: IconProps) {
   )
 }
 
+export function IconEdit({ size = 24, className }: IconProps) {
+  return (
+    <svg {...svgProps(size, className)}>
+      <path d="m14.5 5.5 4 4" />
+      <path d="M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20z" />
+      <path d="M12 20h8" />
+    </svg>
+  )
+}
+
 export function IconFlash({ size = 24, className }: IconProps) {
   return (
     <svg {...svgProps(size, className)}>
